@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block title %}Дашборд // LinkPulse{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+    <div>
+        <h1 style="font-size: 1.5rem; font-weight: 600;">Активні посилання</h1>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Моніторинг переходів, UTM-міток та витрат бюджету</p>
+    </div>
+
+    <form method="get" style="display: flex; gap: 8px; align-items: center;">
+        {{ search_form.q }}
+        <button type="submit" class="btn">Пошук</button>
+        {% if request.GET.q %}
+            <a href="{% url 'links:list' %}" class="btn">Скинути</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="card" style="padding: 0; overflow-x: auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>Статус</th>
+                <th>Коротке посилання</th>
+                <th>Цільовий URL</th>
+                <th>UTM-параметри</th>
+                <th>Кліки / Ліміт</th>
+                <th>CPC</th>
+                <th>Бюджет (SQL)</th>
+                <th style="text-align: right;">Дії</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for link in links %}
+            <tr>
+                <td>
+                    {% if link.max_clicks and link.clicks_count >= link.max_clicks %}
+                        <span class="badge badge-down">EXHAUSTED</span>
+                    {% else %}
+                        <span class="badge badge-up">ACTIVE</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background-color: {{ link.brand_color }}; margin-right: 6px;"></span>
+                    <a href="{% url 'links:redirect' link.slug %}" target="_blank" class="mono" style="color: var(--accent); text-decoration: none; font-weight: 600;">
+                        /s/{{ link.slug }}/ ↗
+                    </a>
+                </td>
+                <td style="max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted);">
+                    {{ link.base_url }}
+                </td>
+                <td>
+                    {% if link.utm_params %}
+                        <details style="cursor: pointer;">
+                            <summary style="color: var(--text-muted); font-size: 0.85rem;">JSON-мітки ({{ link.utm_params|length }})</summary>
+                            <ul style="list-style: none; margin-top: 6px; font-size: 0.8rem; color: var(--text-main);" class="mono">
+                                {% for k, v in link.utm_params.items %}
+                                    <li>{{ k }}: {{ v }}</li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                    {% else %}
+                        <span style="color: var(--text-muted);">—</span>
+                    {% endif %}
+                </td>
+                <td class="mono">
+                    {{ link.clicks_count }} / {{ link.max_clicks|default:"∞" }}
+                </td>
+                <td class="mono">{{ link.cost_per_click }} ₴</td>
+                <td class="mono"><strong>{{ link.spent_budget }} ₴</strong></td>
+                <td style="text-align: right; white-space: nowrap;">
+                    <a href="{% url 'links:edit' link.pk %}" class="btn" style="padding: 4px 10px; font-size: 0.85rem;">Редагувати</a>
+                    <form action="{% url 'links:delete' link.pk %}" method="post" style="display: inline;" onsubmit="return confirm('Видалити посилання /s/{{ link.slug }}/?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger" style="padding: 4px 10px; font-size: 0.85rem;">Видалити</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" style="text-align: center; padding: 32px; color: var(--text-muted);">
+                    Список посилань порожній. Натисніть «+ Додати посилання», щоб створити перше.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
